@@ -4,7 +4,7 @@ createApp({
   data() {
     return {
       user: null,
-      tab: "dash",
+      tab: "ship",
       dash: null,
       loginForm: { username: "corker", password: "float-demo" },
       err: "",
@@ -37,7 +37,7 @@ createApp({
         CorkApi.setToken(r.token);
         this.user = r.user;
         this.err = "";
-        this.tab = "dash";
+        this.tab = "ship";
         await this.loadDash();
       } catch (e) {
         this.err = e.message;
@@ -69,13 +69,15 @@ createApp({
     <aside class="rail-left">
       <h1>浮选分选</h1>
       <p class="sub">{{user.display_name}} · {{user.role}}</p>
-      <button class="nav-btn" :class="{active: tab==='dash'}" @click="setTab('dash')">总览</button>
+      <button class="nav-btn" :class="{active: tab==='ship'}" @click="setTab('ship')">出库页</button>
+      <button class="nav-btn" :class="{active: tab==='ret'}" @click="setTab('ret')">客退页</button>
+      <button class="nav-btn" :class="{active: tab==='iso'}" @click="setTab('iso')">隔离页</button>
+      <button class="nav-btn" :class="{active: tab==='dash'}" @click="setTab('dash')">总览页</button>
       <button class="nav-btn" :class="{active: tab==='blank'}" @click="setTab('blank')">冲坯登记</button>
       <button class="nav-btn" :class="{active: tab==='float'}" @click="setTab('float')">浮选封存</button>
       <button class="nav-btn" :class="{active: tab==='aperture'}" @click="setTab('aperture')">孔径检选</button>
       <button class="nav-btn" :class="{active: tab==='steam'}" @click="setTab('steam')">蒸煮消毒</button>
       <button class="nav-btn" :class="{active: tab==='stack'}" @click="setTab('stack')">成品垛位</button>
-      <button class="nav-btn" :class="{active: tab==='ship'}" @click="setTab('ship')">出库扣粒</button>
       <button class="nav-btn" :class="{active: tab==='book'}" @click="setTab('book')">手册空桩</button>
       <button class="nav-btn" style="margin-top:auto" @click="logout">退出</button>
     </aside>
@@ -88,13 +90,16 @@ createApp({
         <div class="stat"><span>在垛粒</span><strong>{{dash.grains_in_yard}}</strong></div>
         <p style="margin-top:.8rem;font-size:.88rem;line-height:1.55;color:#3d4f45">{{dash.blurb}}</p>
         <p style="margin-top:.5rem;font-size:.85rem;color:#5a6b60">主链：冲坯 → 浮选封存 → 孔径检选 → 蒸煮消毒 → 成品垛位 → 出库扣粒</p>
+        <p style="margin-top:.5rem;font-size:.85rem;color:#5a6b60">客退回灌纠偏：整托冲销（出库页）或影子隔离（隔离页）择一，账实不许双轨。</p>
       </div>
+      <ViewShipDesk v-if="tab==='ship'" :can-write="canWrite" />
+      <ViewReturnDesk v-if="tab==='ret'" :can-write="canWrite" />
+      <ViewIsoDesk v-if="tab==='iso'" :can-write="canWrite" />
       <ViewBlankDesk v-if="tab==='blank'" :can-write="canWrite" />
       <ViewFloatSeal v-if="tab==='float'" :can-write="canWrite" />
       <ViewApertureDesk v-if="tab==='aperture'" :can-write="canWrite" />
       <ViewSteamDesk v-if="tab==='steam'" :can-write="canWrite" />
       <ViewStackDesk v-if="tab==='stack'" :can-write="canWrite" :dash="dash" />
-      <ViewShipDesk v-if="tab==='ship'" :can-write="canWrite" />
       <ViewHandbookPanel v-if="tab==='book'" />
     </main>
   </div>
@@ -106,5 +111,7 @@ createApp({
   .component("ViewSteamDesk", ViewSteamDesk)
   .component("ViewStackDesk", ViewStackDesk)
   .component("ViewShipDesk", ViewShipDesk)
+  .component("ViewReturnDesk", ViewReturnDesk)
+  .component("ViewIsoDesk", ViewIsoDesk)
   .component("ViewHandbookPanel", ViewHandbookPanel)
   .mount("#app");

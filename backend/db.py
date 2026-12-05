@@ -156,6 +156,49 @@ CREATE TABLE IF NOT EXISTS flow_locks (
   since TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS return_fix_orders (
+  id INTEGER PRIMARY KEY,
+  fix_code TEXT NOT NULL UNIQUE,
+  order_id INTEGER NOT NULL REFERENCES ship_orders(id),
+  stack_id INTEGER NOT NULL REFERENCES finish_stacks(id),
+  mode TEXT NOT NULL,
+  status TEXT NOT NULL,
+  grains_back INTEGER NOT NULL,
+  grain_remain_before INTEGER NOT NULL,
+  ship_status_before TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  operator TEXT DEFAULT '',
+  note TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS return_iso_circles (
+  id INTEGER PRIMARY KEY,
+  circle_code TEXT NOT NULL UNIQUE,
+  fix_id INTEGER NOT NULL UNIQUE REFERENCES return_fix_orders(id),
+  order_id INTEGER NOT NULL REFERENCES ship_orders(id),
+  stack_id INTEGER NOT NULL REFERENCES finish_stacks(id),
+  grains_held INTEGER NOT NULL,
+  state TEXT NOT NULL,
+  grain_remain_before INTEGER NOT NULL,
+  blank_status_before TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  confirmed_at TEXT DEFAULT '',
+  operator TEXT DEFAULT '',
+  note TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS return_locks (
+  lock_key TEXT PRIMARY KEY,
+  holder TEXT NOT NULL,
+  note TEXT DEFAULT '',
+  since TEXT NOT NULL
+);
+
+-- 同一出库单只允许一条生效中的纠偏令：冲销令与隔离圈不可同时生效。
+CREATE UNIQUE INDEX IF NOT EXISTS uq_return_fix_active_order
+  ON return_fix_orders(order_id)
+  WHERE status IN ('待确认', '已冲销', '已终结');
+
 CREATE TABLE IF NOT EXISTS policy_audit (
   id INTEGER PRIMARY KEY,
   actor TEXT NOT NULL,

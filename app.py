@@ -20,6 +20,10 @@ from backend import (
     mutex,
     optic_stub,
     reports_svc,
+    return_fix_lock_svc,
+    return_fix_svc,
+    return_iso_svc,
+    return_ledger_svc,
     ship_flow,
     stack_flow,
     steam_flow,
@@ -410,6 +414,92 @@ def api_ship(
 def api_ship_list(authorization: str | None = Header(None), x_token: str | None = Header(None)):
     _user(authorization, x_token)
     return {"ok": True, "items": ship_flow.list_orders(conn())}
+
+
+@app.get("/api/ship/panel")
+def api_ship_panel(
+    mode: str = "冲销",
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    _user(authorization, x_token)
+    return {"ok": True, "mode": mode, "items": ship_flow.list_orders_panel(conn(), mode)}
+
+
+class ReturnWriteOffBody(BaseModel):
+    fix_code: str
+    order_id: int
+    note: str = ""
+
+
+@app.post("/api/returns/write-off")
+def api_return_write_off(
+    body: ReturnWriteOffBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    u = _user(authorization, x_token, write=True)
+    item = return_fix_svc.issue_write_off(
+        conn(), fix_code=body.fix_code, order_id=body.order_id, operator=u["username"], note=body.note
+    )
+    return {"ok": True, "item": item}
+
+
+class ReturnIsoBody(BaseModel):
+    fix_code: str
+    circle_code: str
+    order_id: int
+    note: str = ""
+
+
+@app.post("/api/returns/isolate")
+def api_return_isolate(
+    body: ReturnIsoBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    u = _user(authorization, x_token, write=True)
+    item = return_iso_svc.open_isolation_circle(
+        conn(),
+        fix_code=body.fix_code,
+        circle_code=body.circle_code,
+        order_id=body.order_id,
+        operator=u["username"],
+        note=body.note,
+    )
+    return {"ok": True, "item": item}
+
+
+@app.post("/api/returns/isolate/{circle_code}/confirm")
+def api_return_isolate_confirm(
+    circle_code: str,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    u = _user(authorization, x_token, write=True)
+    return {"ok": True, "item": return_iso_svc.confirm_isolation(conn(), circle_code, u["username"])}
+
+
+@app.get("/api/returns/ledger")
+def api_return_ledger(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    _user(authorization, x_token)
+    return {"ok": True, "data": return_ledger_svc.return_ledger(conn())}
+
+
+@app.get("/api/returns/ledger/{order_id}")
+def api_return_ledger_one(
+    order_id: int,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    _user(authorization, x_token)
+    return {"ok": True, "data": return_ledger_svc.return_ledger_entry(conn(), order_id)}
+
+
+@app.get("/api/returns/locks")
+def api_return_locks(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    _user(authorization, x_token)
+    return {"ok": True, "items": return_fix_lock_svc.list_return_locks(conn())}
 
 
 @app.get("/api/stubs/density")

@@ -46,3 +46,14 @@ uvicorn app:app --host 127.0.0.1 --port 13540
 
 - `backend/density_stub.py` — 外置密度计
 - `backend/optic_stub.py` — 孔径光学仪
+
+## 客退回灌纠偏（corkfloat-10）
+
+闸口钉死：「客退回灌须整托冲销或影子隔离择一」，同一客退单禁止冲销令与隔离圈同时生效。
+
+- **冲销派**（出库页）：`POST /api/returns/write-off`。冲销令与出库主账回滚（垛余回补、出库单落冲销）必须在同一次提交；提交失败整笔回滚，冲销令不留半句。
+- **隔离派**（隔离页）：`POST /api/returns/isolate` → `POST /api/returns/isolate/{circle}/confirm`。托盘先入隔离圈表，出库主态在圈内确认前维持原出库结果，确认后才整态改成隔离终结；隔离不回补粒数。
+- **客退台账**（客退页）：`GET /api/returns/ledger`，汇总已冲销 / 隔离中 / 隔离终结三态，并派生出「已冲销假象 / 隔离中假象 / 可再出假象」红灯。
+- **纠偏锁**：`backend/return_fix_lock_svc.py` 专管两派争用，跨线程串行化，`GET /api/returns/locks` 可查。
+- 出库页投影 `GET /api/ship/panel?mode=冲销|隔离`：同一行冲销键与隔离键至多点亮一个。
+- 测试：`tests/cf_f10_return_fix.py`（红面一：回滚失败留冲销半截）、`tests/cf_f10_mirage_iso.py`（红面二：出库页双亮 + 三假象）、`tests/cf_f10_race_ret.py`（两派并发只许单赢）。

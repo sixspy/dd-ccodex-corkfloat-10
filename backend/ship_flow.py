@@ -17,6 +17,36 @@ def list_orders(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return [dict(r) for r in conn.execute("SELECT * FROM ship_orders ORDER BY id DESC").fetchall()]
 
 
+def list_orders_panel(conn: sqlite3.Connection, mode: str = "冲销") -> list[dict[str, Any]]:
+    """出库页 / 隔离页投影：每单只点亮当前页那一种纠偏入口。
+
+    - 同一行 ``can_write_off`` 与 ``can_isolate`` 至多一个为 True，杜绝“两键同亮”；
+    - 已冲销、隔离中、已终结的单子该键一律置灰；
+    - 仅“已扣垛”且无生效纠偏的订单可发起当前页对应的纠偏。
+    """
+    from backend.return_fix_lock_svc import active_fix_for_order
+
+    want_write_off = mode == "冲销"
+    panel: list[dict[str, Any]] = []
+    for row in conn.execute("SELECT * FROM ship_orders ORDER BY id DESC").fetchall():
+        order = dict(row)
+        active = active_fix_for_order(conn, int(order["id"]))
+        written = order["status"] == "已冲销"
+        finalized = order["status"] == "隔离终结"
+        pending_iso = bool(active and active["mode"] == "隔离" and active["status"] == "待确认")
+        blocked = written or finalized or pending_iso or bool(active)
+        startable = not blocked and order["status"] == "已扣垛"
+        order["can_write_off"] = bool(startable and want_write_off)
+        order["can_isolate"] = bool(startable and not want_write_off)
+        order["fix_mode_locked"] = active["mode"] if active else None
+        order["fix_status"] = (
+            "冲销" if written else ("隔离中" if pending_iso else ("隔离终结" if finalized else ""))
+        )
+        panel.append(order)
+    return panel
+
+
+
 def ship_deduct(
     conn: sqlite3.Connection,
     *,
